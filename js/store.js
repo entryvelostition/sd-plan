@@ -119,9 +119,12 @@ const sent = [];
 async function pull(f) {
   const r = await gh.read(`data/${f}.json`);
   const d = r ? JSON.parse(r.text) : { rev: 0, items: {} };
-  if (S.base[f] && d.rev < S.base[f].rev) return;      // GitHub отдал копию старше нашей
-  S.base[f] = { sha: r?.sha, rev: d.rev, items: d.items };
+  const b = S.base[f];
+  /* сразу после записи GitHub может отдать копию старше нашей; если она старше и позже, план откатили нарочно */
+  if (b && d.rev < b.rev && Date.now() - (b.at || 0) < 30000) return false;
+  S.base[f] = { sha: r?.sha, rev: d.rev, items: d.items, at: Date.now() };
   derive(f);
+  return true;
 }
 
 export async function poll() {
@@ -131,8 +134,9 @@ export async function poll() {
     const l = await gh.list('data', etag);
     if (l) {
       const stale = FILES.filter(f => l.files[f + '.json'] !== S.base[f]?.sha || !S.base[f]);
-      if (stale.length) { S.syncing = true; bump(); await Promise.all(stale.map(pull)); keepBase(); }
-      etag = l.etag;
+      let all = true;
+      if (stale.length) { S.syncing = true; bump(); all = (await Promise.all(stale.map(pull))).every(Boolean); keepBase(); }
+      etag = all ? l.etag : null;      // что-то отложили — в следующий раз спросим заново
     }
     if (S.net !== 'ok') { S.net = 'ok'; later(); }
     S.ready = true;
@@ -160,10 +164,10 @@ export async function flush() {
       batch.forEach(o => { o.busy = true; });
       for (let i = 0; ; i++) {
         if (!S.base[f]) await pull(f);
-        const b = S.base[f], next = { rev: b.rev + 1, items: batch.reduce(step, b.items) };
+        const b = S.base[f], next = { rev: b.rev + 1, items: batch.reduce(step, b.items), at: Date.now() };
         try {
           next.sha = await gh.write(`data/${f}.json`, dump(next), b.sha, words(batch), S.me);
-          S.base[f] = next; sent.push(Date.now());
+          S.base[f] = next; sent.push(Date.now()); etag = null;      // метка была про файлы до нашей записи
           break;
         } catch (e) {
           if (e.kind !== 'conflict' || i > 7) throw e;
