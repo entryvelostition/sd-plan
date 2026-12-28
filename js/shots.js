@@ -2,10 +2,11 @@
 import { html, useState, useEffect, useRef } from '../vendor/ui.js';
 import * as gh from './github.js';
 import { S, edit, bump } from './store.js';
-import { U, set, toast, titleOf } from './nav.js';
+import { U, set, toast, brief } from './nav.js';
 import { uid, sleep } from './util.js';
 
 const SIDE = 1920, MINI = 128;
+export const FILE = 'Файл скриншота';      // служебная запись, в «Истории» её не видно
 
 /* ---------- подготовка: большие снимки уменьшаем до 1920, текст на них ещё читается ---------- */
 function paint(img, side) {
@@ -49,10 +50,10 @@ async function put(k) {
   const x = up[k], { blob, m, w, h, url } = x.p;
   for (let i = 0; i < 6; i++) {
     /* имя каждый раз новое: после обрыва связи не узнать, дошёл ли прошлый файл */
-    const path = `shots/${uid()}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`, name = titleOf(x.f, S.view[x.f][x.id] || {});
+    const path = `shots/${uid()}.${blob.type === 'image/webp' ? 'webp' : 'jpg'}`, name = brief(x.f, S.view[x.f][x.id] || {});
     try {
       while (S.busy) await sleep(150);
-      await gh.upload(path, blob, `${name}: скриншот`, S.me);
+      await gh.upload(path, blob, FILE, S.me);
       urls[path] = { url }; keep(path, blob);
       delete up[k];
       return edit(x.f, x.id, [[['sh', k], { p: path, m, w, h, at: x.at, by: S.me }]], `${name}: скриншот`);
@@ -87,7 +88,7 @@ function pic(path) {
 }
 const mini = m => (/^data:image\/(webp|jpeg);base64,/.test(m || '') ? m : undefined);
 export const shots = x => Object.entries(x.sh || {}).sort((a, b) => a[1].at - b[1].at);
-export const Mini = ({ x }) => { const s = shots(x)[0]; return s ? html`<img class="mini" src=${mini(s[1].m)} alt="" width="64" height="40" />` : null; };
+export const Mini = ({ x }) => { const s = shots(x)[0]; return s ? html`<img class="snap" src=${mini(s[1].m)} alt="" width="104" height="65" />` : null; };
 
 /* ---------- откуда берутся: вставка, перетаскивание, выбор файла ---------- */
 /* Принимает тот, кто открылся последним: карточка поверх формы на доске. */
@@ -106,7 +107,7 @@ export const PickFile = ({ onFiles, name = 'Скриншот' }) => html`<label 
   onChange=${e => { const l = [...e.target.files]; e.target.value = ''; if (l.length) onFiles(l); }} /></label>`;
 
 export function Shots({ f, x }) {
-  const title = titleOf(f, x), list = shots(x), wait = waiting(x.id);
+  const title = brief(f, x), list = shots(x), wait = waiting(x.id);
   const add = async l => (await ready(l)).forEach(p => send(f, x.id, p));
   useTake(add);
   const drop = (k, s) => { edit(f, x.id, [[['sh', k], undefined]], `${title}: скриншот убран`); toast('Скриншот убран', () => edit(f, x.id, [[['sh', k], s]], `${title}: скриншот вернули`)); };

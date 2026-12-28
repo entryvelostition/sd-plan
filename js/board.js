@@ -1,13 +1,13 @@
 import { html, useState } from '../vendor/ui.js';
 import { S, act, create, edit, isNew, seeAll } from './store.js';
-import { U, COLS, HEAD, CATS, set, go, move, linked, titleOf } from './nav.js';
-import { ModIcon, ItemIcon, Adder, refs, cls } from './parts.js';
+import { U, COLS, HEAD, CATS, set, go, move, linked, short } from './nav.js';
+import { ModIcon, Adder, Tags, Thing, refs, say, cls } from './parts.js';
 import { MiniCraft, craftMods, modsOf, titled, way, parts } from './craft.js';
 import { addText, addHit, suggest } from './mods.js';
 import { loadItems, find, nameOf } from './items.js';
 import { BugForm, BugLine } from './bugs.js';
 import { pending } from './ask.js';
-import { count, low } from './util.js';
+import { count, low, plain } from './util.js';
 
 /* ---------- отбор ---------- */
 function words(f, x) {
@@ -34,25 +34,25 @@ const NEXT = { mods: { idea: [['go', 'Берём'], ['no', 'Нет']], go: [['do
 const next = (f, x) => (f === 'mods' ? (x.inst ? [['done', 'Оставить']] : NEXT.mods[x.s]) : x.s === 'idea' ? [['go', HEAD[f].go]] : x.s === 'go' ? [['done', HEAD[f].done]] : x.s === 'no' ? [['idea', 'Вернуть']] : []) || [];
 
 function ModLine({ x }) {
-  const n = crafts(x.id).length, votes = Object.entries(x.v || {});
-  const bits = [x.inst && x.s !== 'done' && 'уже стоит', x.comp === 'none' && 'нет под 1.21.1', x.comp === 'fabric' && 'только Fabric',
-    n > 0 && count(n, 'крафт', 'крафта', 'крафтов'), ...(x.s === 'idea' ? votes.map(([who, v]) => `${who} ${v > 0 ? 'за' : 'против'}`) : [])].filter(Boolean);
+  const n = crafts(x.id).length, votes = Object.entries(x.v || {}), bad = x.comp === 'none' ? 'нет под 1.21.1' : x.comp === 'fabric' && 'только Fabric';
+  const bits = [x.inst && x.s !== 'done' && 'уже стоит', n > 0 && count(n, 'крафт', 'крафта', 'крафтов'), ...(x.s === 'idea' ? votes.map(([who, v]) => `${who} ${v > 0 ? 'за' : 'против'}`) : [])].filter(Boolean);
   return html`<${ModIcon} m=${x} /><span class="tx"><b>${x.t}</b>
-    <small class=${x.note ? 'mine' : ''}>${x.look ? 'ищу на Modrinth…' : x.note || (x.ask ? 'не нашёл точно, уточни в карточке' : x.d)}</small>
-    ${bits.length > 0 && html`<small class="bits">${bits.join(' · ')}</small>`}</span>`;
+    <small class=${x.note ? 'mine' : ''}>${x.look ? 'ищу на Modrinth…' : plain(x.note) || (x.ask ? 'не нашёл точно, уточни в карточке' : x.d)}</small>
+    ${bad && html`<small class="bad">${bad}</small>`}${bits.length > 0 && html`<small class="bits">${bits.join(' · ')}</small>`}</span>`;
 }
 function CraftLine({ x }) {
   const names = modsOf(x).map(([ns, id]) => refs(id)?.t || ns);
   return html`<${MiniCraft} c=${x} /><span class="tx"><b>${x.name}${x.out?.n > 1 ? ` ×${x.out.n}` : ''}</b><small>${way(x).name}${x.rep ? ', вместо старого' : ''}</small>
-    ${names.length > 0 && html`<small class="bits">${names.join(' + ')}</small>`}${x.note && html`<small class="mine">${x.note}</small>`}</span>`;
+    ${names.length > 0 && html`<small class="bits">${names.join(' + ')}</small>`}${x.note && html`<small class="mine">${plain(x.note)}</small>`}</span>`;
 }
+/* первый абзац — заголовок, остальное уходит в пояснение */
 function PlanLine({ x }) {
-  const bits = [x.who, ...Object.keys(x.mods || {}).map(id => refs(id)?.t)].filter(Boolean);
-  return html`<span class="tx"><b class="long">${x.t}</b>${x.note && html`<small class="mine">${x.note}</small>`}${bits.length > 0 && html`<small class="bits">${bits.join(' · ')}</small>`}</span>`;
+  const [top, ...rest] = (x.t || '').trim().split(/\r?\n\s*/), more = plain([...rest, x.note].filter(Boolean).join(' '));
+  return html`<span class="tx"><b class="long">${say(top)}</b>${more && html`<small class="mine">${more}</small>`}<${Tags} x=${x} who=${x.who} /></span>`;
 }
 function OwnLine({ x }) {
   const todo = Object.values(x.todo || {}), done = todo.filter(t => t.x).length;
-  return html`<span class="tx"><b>${x.t} ${x.ver && html`<i class="ver">${x.ver}</i>`}</b><small>${x.d}</small>${todo.length > 0 && html`<small class="bits">сделано ${done} из ${todo.length}</small>`}</span>`;
+  return html`<${ModIcon} m=${x} /><span class="tx"><b>${x.t} ${x.ver && html`<i class="ver">${x.ver}</i>`}</b><small>${x.d}</small>${todo.length > 0 && html`<small class="bits">сделано ${done} из ${todo.length}</small>`}</span>`;
 }
 /* невыполненное видно прямо на доске и отмечается, не открывая карточку */
 export function Todo({ x, limit }) {
@@ -63,14 +63,15 @@ export function Todo({ x, limit }) {
       ${!limit && html`<button class="x" aria-label=${'Удалить: ' + t.t} onClick=${() => edit('own', x.id, [[['todo', id], undefined]], `${x.t}: убрано «${t.t}»`)}>×</button>`}</li>`)}
     ${limit && open.length > limit && html`<li class="more">и ещё ${open.length - limit}</li>`}</ul>`;
 }
+const Bubble = () => html`<svg viewBox="0 0 9 8" shape-rendering="crispEdges" aria-hidden="true"><path d="M1 0h7v1h1v4H8v1H4v1H3v1H2V6H1V5H0V1h1z"/></svg>`;
 const LINE = { mods: ModLine, crafts: CraftLine, own: OwnLine, plans: PlanLine, bugs: BugLine };
 
 export function Row({ f, x }) {
   const Line = LINE[f], talk = Object.keys(x.c || {}).length, ask = pending(x);
-  return html`<li class=${cls('row', 'r-' + f, U.id === x.id && 'on', x.off && 'dim')} draggable="true"
+  return html`<li class=${cls('row', 'r-' + f, U.id === x.id && 'on', U.land === x.id && 'land')} draggable="true"
       onDragStart=${e => { e.dataTransfer.setData('text/plain', x.t || ''); e.dataTransfer.effectAllowed = 'move'; U.drag = x; }} onDragEnd=${() => { U.drag = null; }}>
     <button class="hit" onClick=${() => go(f, U.id === x.id ? null : x.id)}><${Line} x=${x} />
-      ${(talk > 0 || ask || isNew(x)) && html`<span class="marks">${isNew(x) && html`<i class="new" title=${'Изменения от ' + x.ub}></i>`}${ask && html`<span>вопрос</span>`}${talk > 0 && html`<span title="Комментарии">${talk}</span>`}</span>`}</button>
+      ${(talk > 0 || ask || isNew(x)) && html`<span class="marks">${isNew(x) && html`<i class="new" data-tip=${'Изменения от ' + x.ub} aria-label=${'Новое: изменения от ' + x.ub}>!</i>`}${ask && html`<span class="q" data-tip="Есть вопрос без ответа" aria-label="Есть вопрос без ответа">?</span>`}${talk > 0 && html`<span data-tip="Комментарии"><${Bubble} />${talk}</span>`}</span>`}</button>
     <span class="acts">${next(f, x).map(([s, name]) => html`<button key=${s} onClick=${() => move(f, x, s)}>${name}</button>`)}</span>
     ${f === 'own' && html`<${Todo} x=${x} limit=${4} />`}
   </li>`;
@@ -81,7 +82,6 @@ function Hit({ x }) {
   return html`<${ModIcon} m=${x} /><span class="tx"><b>${x.t}</b><small>${x.mine ? `уже есть: ${HEAD.mods[x.s].toLowerCase()}` : x.d}</small></span>
     ${!x.mine && x.hint !== 'ok' && html`<em>${x.hint === 'fabric' ? 'только Fabric' : 'нет под 1.21.1'}</em>`}`;
 }
-const Thing = ({ x }) => html`<${ItemIcon} i=${x.id} /><span class="tx"><b>${x.name}</b><small>${x.mod}</small></span>`;
 const HINT = { mods: 'Название, ссылка или список', crafts: 'Что крафтим', own: 'Название мода', plans: 'Что сделать' };
 
 function Add({ f, s }) {
@@ -94,7 +94,7 @@ function Add({ f, s }) {
   }
   const lines = t => t.split(/\r?\n/).map(l => l.replace(/^\s*(?:[-*•–—+]|\d+[.)]|\[.?\])\s+/, '').trim()).filter(Boolean);
   return html`<${Adder} id=${id} hint=${HINT[f]} onText=${t => {
-    const list = lines(t), ids = create(f, list.map(x => ({ t: x.slice(0, 300), s })), list.length > 1 ? `Добавлено ${count(list.length, ...(f === 'own' ? ['свой мод', 'своих мода', 'своих модов'] : ['план', 'плана', 'планов']))}` : `${list[0]}: добавлено`);
+    const list = lines(t), ids = create(f, list.map(x => ({ t: x.slice(0, 300), s })), list.length > 1 ? `Добавлено ${count(list.length, ...(f === 'own' ? ['свой мод', 'своих мода', 'своих модов'] : ['план', 'плана', 'планов']))}` : `${short(list[0])}: добавлено`);
     if (f === 'own' && ids.length === 1) go('own', ids[0]);
   }} />`;
 }
@@ -110,12 +110,12 @@ const EMPTY = {
 function Column({ f, s, list }) {
   const [over, setOver] = useState(false), [more, setMore] = useState(1);
   const items = list.filter(x => x.s === s).sort((a, b) => (s !== 'done' && (b.hot || 0) - (a.hot || 0)) || (s === 'done' ? (b.u || 0) - (a.u || 0) : (b.at || 0) - (a.at || 0)) || (a.t || '').localeCompare(b.t || '', 'ru'));
-  const drop = e => { e.preventDefault(); setOver(false); const x = U.drag; if (x && S.view[f][x.id]) move(f, S.view[f][x.id], s, titleOf(f, x)); };
+  const drop = e => { e.preventDefault(); setOver(false); const x = U.drag; if (x && S.view[f][x.id]) move(f, S.view[f][x.id], s, f === 'crafts' ? titled(x).name : undefined); };
   const can = !(f === 'own' && s === 'done');
   return html`<section class=${cls('col', 'st-' + s, over && 'over', U.col[f] === s && 'show')} onDragOver=${e => { if (U.drag) { e.preventDefault(); setOver(true); } }} onDragLeave=${e => { if (!e.currentTarget.contains(e.relatedTarget)) setOver(false); }} onDrop=${drop}>
-    <h2>${HEAD[f][s]} <span>${items.length}</span></h2>
+    <h2><span class="metal">${HEAD[f][s]}</span> <i>${items.length}</i></h2>
     ${can && html`<${Add} f=${f} s=${s} />`}
-    ${items.length ? html`<ul>${items.slice(0, more * 80).map(x => html`<${Row} key=${x.id} f=${f} x=${x} />`)}</ul>`
+    ${items.length ? html`<ul class=${'l-' + f}>${items.slice(0, more * 80).map(x => html`<${Row} key=${x.id} f=${f} x=${x} />`)}</ul>`
       : html`<p class="empty">${U.q || U.cat || U.only ? 'Под этот отбор ничего не подходит.' : EMPTY[f][s]}</p>`}
     ${items.length > more * 80 && html`<button class="btn" onClick=${() => setMore(more + 1)}>Показать ещё ${Math.min(80, items.length - more * 80)}</button>`}
   </section>`;
@@ -124,16 +124,16 @@ function Column({ f, s, list }) {
 export function Board({ f }) {
   const list = pick(f);
   if (f === 'mods' && U.pack) return html`<${Pack} list=${list.filter(x => x.s === 'done')} />`;
-  if (U.only === 'no') return html`<main class="one st-no"><h2>${HEAD[f].no}</h2><ul class="wide">${list.filter(x => x.s === 'no').map(x => html`<${Row} key=${x.id} f=${f} x=${x} />`)}</ul></main>`;
+  if (U.only === 'no') return html`<main class="one st-no"><h2><span class="metal">${HEAD[f].no}</span></h2><ul class="lots">${list.filter(x => x.s === 'no').map(x => html`<${Row} key=${x.id} f=${f} x=${x} />`)}</ul></main>`;
   return html`<main class="board"><nav class="seg" aria-label="Колонки">${COLS[f].map(s => html`<button key=${s} class=${cls('st-' + s, U.col[f] === s && 'on')} onClick=${() => set({ col: { ...U.col, [f]: s } })}>${HEAD[f][s]} <span>${list.filter(x => x.s === s).length}</span></button>`)}</nav>
     ${COLS[f].map(s => html`<${Column} key=${f + s} f=${f} s=${s} list=${list} />`)}</main>`;
 }
 
-/* то, что уже стоит: по темам */
+/* то, что уже стоит: по темам, стеной ячеек, как в инвентаре */
 function Pack({ list }) {
   const groups = Object.entries(CATS).map(([k, name]) => [k, name, list.filter(m => (CATS[m.cat] ? m.cat : 'util') === k).sort((a, b) => (a.off ? 1 : 0) - (b.off ? 1 : 0) || a.t.localeCompare(b.t, 'ru'))]).filter(g => g[2].length);
-  return html`<main class="one st-done">${groups.map(([k, name, mods]) => html`<section key=${k}><h2>${name} <span>${mods.length}</span></h2>
-    <ul class="wide">${mods.map(x => html`<li key=${x.id} class=${cls('row', U.id === x.id && 'on', x.off && 'dim')}><button class="hit" onClick=${() => go('mods', U.id === x.id ? null : x.id)}><${ModIcon} m=${x} /><span class="tx"><b>${x.t}</b><small>${x.off ? 'выключен в 2.0.7' : x.note || x.d}</small></span></button></li>`)}</ul></section>`)}
+  return html`<main class="one st-done">${groups.map(([k, name, mods]) => html`<section key=${k}><h2><span class="metal">${name}</span> <i>${mods.length}</i></h2>
+    <ul class="wall">${mods.map(x => html`<li key=${x.id}><button class=${cls('cell', U.id === x.id && 'on', x.off && 'dim')} data-tip=${x.t} data-sub=${x.off ? 'выключен в 2.0.7' : x.note || x.d} onClick=${() => go('mods', U.id === x.id ? null : x.id)}><${ModIcon} m=${x} /><span>${x.t}</span></button></li>`)}</ul></section>`)}
     ${!groups.length && html`<p class="empty">Под этот отбор ничего не подходит.</p>`}</main>`;
 }
 

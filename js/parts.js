@@ -1,18 +1,20 @@
 import { html, useState, useEffect, useRef, useLayoutEffect } from '../vendor/ui.js';
 import { S, edit, act, remove } from './store.js';
-import { U, COLS, HEAD, go, close, toast, move, stateName, titleOf } from './nav.js';
+import { close, toast, move, stateName, titleOf, brief } from './nav.js';
 import { D, sheet, nameOf, nsOf } from './items.js';
-import { uid, when, low } from './util.js';
+import { uid, when, links } from './util.js';
 import { norm } from './modrinth.js';
 
 export const cls = (...a) => a.filter(Boolean).join(' ');
+export const say = s => (s || '').charAt(0).toUpperCase() + (s || '').slice(1);
 
 /* ---------- картинки ---------- */
 export function ModIcon({ m, big }) {
   const [bad, setBad] = useState(null);
+  if (m.ic) return html`<span class=${cls('mi', 'item', big && 'big')}><${ItemIcon} i=${m.ic} /></span>`;      // значок своего мода — предмет из игры
   return m.i && bad !== m.i
     ? html`<img class=${cls('mi', big && 'big')} src=${m.i} alt="" loading="lazy" decoding="async" onError=${() => setBad(m.i)} />`
-    : html`<span class=${cls('mi', 'letter', big && 'big')} aria-hidden="true">${(m.t || '?').replace(/^[^\p{L}\p{N}]+/u, '').slice(0, 1).toUpperCase()}</span>`;
+    : html`<span class=${cls('mi', 'letter', big && 'big')} aria-hidden="true">${(m.t || '?').replace(/^SD[\s-]+(?=\S)/i, '').replace(/^[^\p{L}\p{N}]+/u, '').slice(0, 1).toUpperCase()}</span>`;
 }
 
 /* Иконка предмета из атласа. Размер берётся из --u: в одной «точке» майнкрафта столько пикселей экрана. */
@@ -24,7 +26,7 @@ export function ItemIcon({ i }) {
 }
 export function Slot({ i, n, on, big, label, ...p }) {
   const tag = p.onClick || p.onPointerDown ? 'button' : 'span', name = i ? nameOf(i) + (n > 1 ? ` ×${n}` : '') : label;
-  return html`<${tag} class=${cls('slot', big && 'big', on && 'on')} title=${name} aria-label=${tag === 'button' ? name || 'Пустая ячейка' : undefined} ...${p}>
+  return html`<${tag} class=${cls('slot', big && 'big', on && 'on')} data-tip=${name} aria-label=${tag === 'button' ? name || 'Пустая ячейка' : undefined} ...${p}>
     ${i && html`<${ItemIcon} i=${i} />`}${n > 1 && html`<b class="n">${n}</b>`}
   </${tag}>`;
 }
@@ -73,7 +75,7 @@ export function Adder({ id, hint, suggest, onPick, onText, Row, wait = 280, clea
   return html`<div class="adder" onFocusIn=${() => setShow(true)} onFocusOut=${e => { if (!e.currentTarget.contains(e.relatedTarget)) setShow(false); }}>
     <input ref=${box} id=${id} value=${v} placeholder=${hint} aria-label=${hint} autocomplete="off" enterkeyhint="done"
       onInput=${e => { setV(e.target.value); ask(e.target.value); }} onKeyDown=${keys} onPaste=${paste} />
-    ${v.trim() && onText && html`<button class="put" onClick=${() => text(v)}>Добавить</button>`}
+    ${v.trim() && onText && html`<button class="btn put" onClick=${() => text(v)}>Добавить</button>`}
     ${show && v.trim() && (list.length > 0 || busy) && html`<div class="drop" onMouseDown=${e => e.preventDefault()}>
       ${list.map((x, i) => html`<button key=${x.id || x.mid} class=${i === at ? 'at' : ''} onClick=${() => pick(x)}><${Row} x=${x} /></button>`)}
       ${busy && !list.length && html`<p>Ищу…</p>`}
@@ -97,12 +99,22 @@ export function Head({ f, x, icon, children }) {
 }
 
 export const refs = id => S.view.mods[id] || S.view.own[id];
+/* значок любой записи: у мода свой, у крафта то, что получится, у плана и бага — мод, к которому они относятся */
+export function Face({ f, x }) {
+  if (f === 'crafts') return html`<${Slot} i=${x.out?.i} />`;
+  const m = f === 'mods' || f === 'own' ? x : Object.keys(x.mods || {}).map(refs).find(Boolean);
+  return m ? html`<${ModIcon} m=${m} />` : null;
+}
+export const Tags = ({ x, who }) => { const l = Object.keys(x.mods || {}).map(refs).filter(Boolean);
+  return (l.length > 0 || who) && html`<span class="tags">${who && html`<span>делает ${who}</span>`}${l.slice(0, 9).map(m => html`<span key=${m.id}><${ModIcon} m=${m} />${l.length < 4 && m.t}</span>`)}</span>`; };
+/* строка предмета в поиске */
+export const Thing = ({ x }) => html`<${ItemIcon} i=${x.id} /><span class="tx"><b>${x.name}</b><small>${x.mod}</small></span>`;
 const allMods = () => [...Object.values(S.view.own), ...Object.values(S.view.mods)];
 export function ModRow({ x }) {
   return html`<${ModIcon} m=${x} /><span class="tx"><b>${x.t}</b><small>${stateName(S.view.own[x.id] ? 'own' : 'mods', x)}</small></span>`;
 }
 export function Links({ f, x, auto = [], label = 'С какими модами связано' }) {
-  const ids = Object.keys(x.mods || {}).filter(refs), title = titleOf(f, x);
+  const ids = Object.keys(x.mods || {}).filter(refs), title = brief(f, x);
   const find = q => { const n = norm(q); return allMods().filter(m => m.id !== x.id && !x.mods?.[m.id] && !auto.includes(m.id) && norm(m.t).includes(n)).sort((a, b) => a.t.length - b.t.length).slice(0, 7); };
   return html`<section><h3>${label}</h3>
     ${(ids.length > 0 || auto.length > 0) && html`<div class="chips">
@@ -115,13 +127,15 @@ export function Links({ f, x, auto = [], label = 'С какими модами �
 }
 
 export function Note({ f, x, hint, label = 'Заметка' }) {
-  return html`<section><h3>${label}</h3><${Field} key=${x.id} id="note" class="note" placeholder=${hint} aria-label=${label} value=${x.note} onSave=${note => act(f, x.id, { note: note || undefined }, `${titleOf(f, x)}: заметка`)} /></section>`;
+  const urls = links(x.note).slice(0, 12);
+  return html`<section><h3>${label}</h3><${Field} key=${x.id} id="note" class="note" placeholder=${hint} aria-label=${label} value=${x.note} onSave=${note => act(f, x.id, { note: note || undefined }, `${brief(f, x)}: заметка`)} />
+    ${urls.length > 0 && html`<p class="urls">${urls.map(u => html`<a class="link" key=${u} href=${u} target="_blank" rel="noreferrer">${u.replace(/^https?:\/\/(www\.)?/, '')}</a>`)}</p>`}</section>`;
 }
 
 /* недописанный комментарий ждёт у своей карточки */
 const drafts = {};
 export function Talk({ f, x }) {
-  const [v, setText] = useState(drafts[x.id] || ''), setV = t => { drafts[x.id] = t; setText(t); }, title = titleOf(f, x), list = Object.entries(x.c || {}).sort((a, b) => a[1].at - b[1].at);
+  const [v, setText] = useState(drafts[x.id] || ''), setV = t => { drafts[x.id] = t; setText(t); }, title = brief(f, x), list = Object.entries(x.c || {}).sort((a, b) => a[1].at - b[1].at);
   const send = () => { if (v.trim()) { edit(f, x.id, [[['c', uid()], { by: S.me, at: Date.now(), x: v.trim() }]], `${title}: «${v.trim().slice(0, 80)}»`); setV(''); } };
   return html`<section class="talk"><h3>Обсуждение</h3>
     ${list.map(([id, c]) => html`<div class="say" key=${id}><p><b>${c.by}</b> <time>${when(c.at)}</time>
@@ -133,8 +147,8 @@ export function Talk({ f, x }) {
 }
 
 export function Foot({ f, x }) {
-  const title = titleOf(f, x);
-  const kill = () => { const undo = remove(f, x.id, `${title}: удалено`); close(); toast(`Удалено: ${title}`, undo); };
+  const title = brief(f, x);
+  const kill = () => { const undo = remove(f, x.id, `${title}: удалено`); close(); toast(`Удалено: ${title}`, undo, { f, x }); };
   return html`<footer class="pf"><p>${x.by && `Добавил ${x.by} ${when(x.at)}`}${x.ub && x.u - x.at > 60000 && html`<br />Последним менял ${x.ub} ${when(x.u)}`}</p>
     ${!(f === 'mods' && x.inst) && html`<button class="link" onClick=${kill}>Удалить</button>`}</footer>`;
 }

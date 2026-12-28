@@ -29,6 +29,15 @@ export function when(ts) {
 /* ссылки из чужих данных открываем только по https */
 export const safe = u => (/^https?:\/\//i.test(u || '') ? u : undefined);
 
+/* ссылки внутри текста: скобка входит в адрес, только если в нём же и закрыта */
+const LINK = /https?:\/\/(?:\((?!https?:)[^\s<>"'()]*\)|[^\s<>"'()])+/g, tail = u => u.match(/[.,;:!?]*$/)[0];
+export const links = s => [...new Set(((s || '').match(LINK) || []).map(u => u.slice(0, u.length - tail(u).length)))];
+/* Для строки на доске: вместо длинной ссылки адрес сайта, ссылки подряд на один сайт сливаются, звёздочки выделения уходят.
+   Остальной текст не меняется. */
+export const plain = s => (s || '').replace(LINK, u => { const t = tail(u); return `\u0001${u.slice(0, u.length - t.length).split('/')[2].replace(/^www\./, '')}\u0001${t}`; })
+  .replace(/(\u0001[^\u0001]+\u0001)((?:[\s(),.]*\1)+)(\)?)/g, (_, site, run, end) => site + (run.includes('(') ? '' : end))
+  .replace(/\u0001/g, '').replace(/\*\*([^*]+)\*\*/g, '$1');
+
 /* base64 для ссылки-приглашения и файлов GitHub */
 const bytes = s => new TextEncoder().encode(s);
 export const to64 = text => bytes64(bytes(text));

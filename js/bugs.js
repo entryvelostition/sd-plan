@@ -1,12 +1,12 @@
 // Баги: быстрая запись прямо над колонкой «Новые», строка на доске и карточка.
 import { html, useState, useRef, useLayoutEffect } from '../vendor/ui.js';
 import { S, act, create, mem } from './store.js';
-import { toast } from './nav.js';
-import { Head, States, Note, Links, Talk, Foot, refs } from './parts.js';
+import { toast, brief, short } from './nav.js';
+import { Head, States, Note, Links, Talk, Foot, Tags, say } from './parts.js';
 import { Name } from './panel.js';
 import { Asks } from './ask.js';
 import { Shots, Mini, PickFile, ready, send, shots, waiting, images, useTake } from './shots.js';
-import { count } from './util.js';
+import { count, plain } from './util.js';
 
 /* недописанный баг переживает переход на другую вкладку, текст — и закрытие страницы */
 const draft = { pics: [], hot: false };
@@ -20,7 +20,7 @@ export function BugForm() {
     e?.preventDefault();
     if (!v.trim() && !pics.length) return box.current.focus();
     const [first, ...rest] = v.trim().split(/\r?\n/), t = first.trim().slice(0, 300) || 'Баг со скриншота';
-    const [id] = create('bugs', [{ t, note: rest.join('\n').trim() || undefined, hot: hot ? 1 : undefined, s: 'idea' }], `Баг: ${t}`);
+    const [id] = create('bugs', [{ t, note: rest.join('\n').trim() || undefined, hot: hot ? 1 : undefined, s: 'idea' }], `Баг: ${short(t)}`);
     pics.forEach(p => send('bugs', id, p));
     text(''); keep([]); mark(false); toast('Баг записан');
   };
@@ -36,15 +36,15 @@ export function BugForm() {
 }
 
 export function BugLine({ x }) {
-  const n = shots(x).length, bits = [waiting(x.id).length > 0 && 'скриншот отправляется', n > 1 && count(n, 'скриншот', 'скриншота', 'скриншотов'), ...Object.keys(x.mods || {}).map(id => refs(id)?.t)].filter(Boolean);
-  return html`<span class="tx">${x.hot && html`<small class="hot">Мешает играть</small>`}<b class="long">${x.t}</b>${x.note && html`<small class="mine">${x.note}</small>`}
-    ${bits.length > 0 && html`<small class="bits">${bits.join(' · ')}</small>`}</span><${Mini} x=${x} />`;
+  const n = shots(x).length, bits = [waiting(x.id).length > 0 && 'скриншот отправляется', n > 1 && count(n, 'скриншот', 'скриншота', 'скриншотов')].filter(Boolean);
+  return html`<span class="tx">${x.hot && html`<small class="hot">Мешает играть</small>`}<b class="long">${say(x.t)}</b>${x.note && html`<small class="mine">${plain(x.note)}</small>`}
+    ${bits.length > 0 && html`<small class="bits">${bits.join(' · ')}</small>`}<${Tags} x=${x} /></span><${Mini} x=${x} />`;
 }
 
 export function BugPanel({ x }) {
   return html`<${Head} f="bugs" x=${x}><${Name} f="bugs" x=${x} /></${Head}>
     <${States} f="bugs" x=${x} />
-    <label class="check"><input type="checkbox" checked=${!!x.hot} onChange=${e => act('bugs', x.id, { hot: e.target.checked ? 1 : undefined }, `${x.t}: ${e.target.checked ? 'мешает играть' : 'играть не мешает'}`)} /><span>Мешает играть</span></label>
+    <label class="check"><input type="checkbox" checked=${!!x.hot} onChange=${e => act('bugs', x.id, { hot: e.target.checked ? 1 : undefined }, `${brief('bugs', x)}: ${e.target.checked ? 'мешает играть' : 'играть не мешает'}`)} /><span>Мешает играть</span></label>
     <${Shots} f="bugs" x=${x} />
     <${Note} f="bugs" x=${x} label="Подробности" hint="Что делал перед этим, как повторить" />
     <${Asks} f="bugs" x=${x} />

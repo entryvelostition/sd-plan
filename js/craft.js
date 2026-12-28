@@ -76,7 +76,7 @@ export function CraftPanel({ x: c }) {
   const picked = slot != null && slot !== 'new' && at(slot);
 
   return html`<${Head} f="crafts" x=${c}>
-      <h2>${t}</h2>
+      <h2 class="r-title">${t}</h2>
     </${Head}>
     <${States} f="crafts" x=${c} />
     <section class="work" onKeyDown=${e => { if (e.key === 'Escape' && hand) { e.stopPropagation(); setHand(null); } }}>
@@ -93,7 +93,7 @@ export function CraftPanel({ x: c }) {
         <div class="res"><${Slot} big i=${c.out?.i} label="Что получится" ...${bind('out')} />${c.out?.i && cnt(c.out.n, v => edit('crafts', c.id, [[['out', 'n'], v]], `Крафт «${t}»: рецепт`))}</div>
       </div>
       ${n > 0 && total.size > 0 && html`<p class="sum">${[...total].map(([i, k]) => `${nameOf(i)}${k > 1 ? ' ×' + k : ''}`).join(', ')}</p>`}
-      <p class="tip">${hand ? html`<span class="hand"><${ItemIcon} i=${hand} /></span><span>${nameOf(hand)} в руке: нажимай на ячейки. <button class="link" onClick=${() => setHand(null)}>Убрать из руки</button></span>`
+      <p class="tip-line">${hand ? html`<span class="hand"><${ItemIcon} i=${hand} /></span><span>${nameOf(hand)} в руке: нажимай на ячейки. <button class="link" onClick=${() => setHand(null)}>Убрать из руки</button></span>`
         : picked ? html`<span>${nameOf(picked)}. <button class="link" onClick=${() => write(slot, undefined)}>Очистить ячейку</button></span>`
         : html`<span>${slot === 'out' ? 'Найди предмет, который получится.' : 'Нажми на ячейку и найди предмет.'}</span>`}</p>
       <div class="pick">

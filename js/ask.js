@@ -1,7 +1,7 @@
 // Вопросы с готовыми ответами. Живут у карточки, а всё, что ждёт ответа, собрано в одном списке.
 import { html, useState } from '../vendor/ui.js';
 import { S, edit } from './store.js';
-import { titleOf, close } from './nav.js';
+import { brief, close } from './nav.js';
 import { people } from './panel.js';
 import { titled } from './craft.js';
 import { uid, when } from './util.js';
@@ -16,7 +16,7 @@ export const forMe = () => everywhere().filter(e => open(e.q) && mine(e.q));
 export const pending = x => list(x).some(([, q]) => open(q));
 
 function Question({ f, x, id, q }) {
-  const got = q.a?.[S.me]?.x, own = got && !q.o?.includes(got), [v, setV] = useState(''), [free, setFree] = useState(false), title = titleOf(f, x);
+  const got = q.a?.[S.me]?.x, own = got && !q.o?.includes(got), [v, setV] = useState(''), [free, setFree] = useState(false), title = brief(f, x);
   const say = t => edit(f, x.id, [[['q', id, 'a', S.me], t === undefined ? undefined : { x: t, at: Date.now() }]], `${title}: ${t === undefined ? 'ответ убран' : `ответ «${t.slice(0, 80)}»`}`);
   const send = e => { e.preventDefault(); if (v.trim()) { say(v.trim()); setV(''); setFree(false); } };
   const others = answers(q).filter(([who]) => who !== S.me);
@@ -39,7 +39,7 @@ export function Asks({ f, x }) {
   const ask = e => {
     e.preventDefault(); if (!t.trim()) return;
     const opts = [...new Set(o.split(/\r?\n/).map(l => l.trim().slice(0, 200)).filter(Boolean))];
-    edit(f, x.id, [[['q', uid()], { t: t.trim(), o: opts, by: S.me, at: Date.now(), ...(to ? { to } : {}) }]], `${titleOf(f, x)}: вопрос «${t.trim().slice(0, 80)}»`);
+    edit(f, x.id, [[['q', uid()], { t: t.trim(), o: opts, by: S.me, at: Date.now(), ...(to ? { to } : {}) }]], `${brief(f, x)}: вопрос «${t.trim().slice(0, 80)}»`);
     setOn(false); setT(''); setO(''); setTo('');
   };
   return html`<section><h3>Вопросы</h3>
@@ -58,7 +58,7 @@ export function Questions() {
   const [seen] = useState(() => new Set()), all = everywhere();
   all.forEach(e => { if (open(e.q)) seen.add(e.id); });
   const now = all.filter(e => seen.has(e.id)), me = now.filter(e => mine(e.q)), rest = now.filter(e => !mine(e.q));
-  const block = (name, l) => l.length > 0 && html`<section>${name && html`<h3>${name}</h3>`}${l.map(e => html`<div class="asked" key=${e.id}><a class="link" href=${`#${e.f}/${e.x.id}`}>${titleOf(e.f, e.x)}</a><${Question} ...${e} /></div>`)}</section>`;
+  const block = (name, l) => l.length > 0 && html`<section>${name && html`<h3>${name}</h3>`}${l.map(e => html`<div class="asked" key=${e.id}><a class="link" href=${`#${e.f}/${e.x.id}`}>${brief(e.f, e.x)}</a><${Question} ...${e} /></div>`)}</section>`;
   return html`<header class="ph"><div class="pt"><h2>Вопросы</h2></div><button class="x" aria-label="Закрыть" onClick=${close}>×</button></header>
     ${!now.length && html`<p class="dim">Все вопросы разобраны. Новый можно задать из любой карточки.</p>`}
     ${block(rest.length ? 'Ждут тебя' : '', me)}${block('Ждут других', rest)}`;

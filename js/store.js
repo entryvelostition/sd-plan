@@ -56,6 +56,7 @@ function derive(f) {
 
 /* list: [[путь, значение], …]; note — строка для истории */
 export function push(f, list, note) {
+  note = note?.replace(/\s+/g, ' ');
   for (const [p, v] of list) {
     const same = p.join('/');
     S.ops = S.ops.filter(o => o.busy || o.f !== f || o.p.join('/') !== same);
