@@ -3,7 +3,7 @@ import * as gh from './github.js';
 import { S, bump, mem } from './store.js';
 import { low } from './util.js';
 
-export const D = { map: null, all: [], bad: false };
+export const D = { map: null, all: [], bad: false, v: '' };
 const COLS = 32, sheets = {};
 const version = () => S.view.meta?.cfg?.assets || '0';
 
@@ -19,7 +19,8 @@ async function asset(path, type) {
 let loading = null;
 export const loadItems = () => loading ||= load().finally(() => { loading = null; });
 async function load() {
-  if (D.map || !S.view.meta?.cfg) return;
+  const v = version();
+  if (!S.view.meta?.cfg || D.v === v) return;
   D.bad = false;
   try {
     const { ns } = JSON.parse(await (await asset('items.json', 'application/json')).text()), map = {}, all = [];
@@ -30,7 +31,10 @@ async function load() {
         map[x.id] = x; all.push(x);
       });
     }
-    D.map = map; D.all = all; D.ns = Object.fromEntries(Object.entries(ns).map(([k, v]) => [k, v.t]));
+    Object.keys(sheets).forEach(k => delete sheets[k]);
+    D.map = map; D.all = all; D.v = v;
+    /* прошлая версия предметов в кэше больше не нужна */
+    caches.open('sdplan').then(async b => { for (const r of await b.keys()) if (!r.url.endsWith('?v=' + v)) b.delete(r); }).catch(() => {});
   } catch { D.bad = true; setTimeout(loadItems, 20000); }
   bump();
 }

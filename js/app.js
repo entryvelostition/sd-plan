@@ -75,7 +75,7 @@ function App() {
   const [, draw] = useState(0);
   useEffect(() => subscribe(() => draw(n => n + 1)), []);
   useEffect(() => { document.title = (TABS.find(t => t[0] === U.tab) || TABS[0])[1] + ' — План сборки'; }, [U.tab]);
-  useEffect(() => { if (S.ready && (U.tab === 'crafts' || U.tab === 'mods')) loadItems(); }, [S.ready, U.tab]);
+  useEffect(() => { if (S.ready && (U.tab === 'crafts' || U.tab === 'mods')) loadItems(); }, [S.ready, U.tab, S.view.meta?.cfg?.assets]);
   useEffect(() => { if (S.ready && S.me && !resumed) { resumed = true; resume(); } }, [S.ready, S.me]);
   if (!S.key || U.relogin || (!S.ready && ['key', 'denied', 'missing', 'badlink'].includes(S.net))) return html`<${Login} />`;
   if (!S.ready) return html`<${Cover}><h1>План сборки</h1><p>${S.net === 'ok' ? 'Открываю…' : WRONG[S.net] || WRONG.net}</p>${S.net !== 'ok' && html`<button class="btn wide" onClick=${poll}>Попробовать ещё раз</button>`}</${Cover}>`;
