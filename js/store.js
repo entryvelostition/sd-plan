@@ -8,7 +8,7 @@ const FILES = ['pack', 'mods', 'crafts', 'own', 'plans', 'meta'];
 const POLL = 8000;
 
 export const S = {
-  key: '', me: '', invited: '',
+  key: '', me: '', invited: '', via: false,      // via: ключ пришёл из приглашения
   ready: false, net: 'ok', busy: false, syncing: false,
   base: {}, ops: [], raw: {}, view: { mods: {}, crafts: {}, own: {}, plans: {}, meta: {} },
   seen: { all: 0, ids: {} },
@@ -209,7 +209,7 @@ export async function login(key) {
 }
 export function rename(name) { S.me = name.trim().slice(0, 24); mem.set('me', S.me); bump(); }
 export function logout() {
-  for (const k of ['key', 'me', 'base', 'seen']) mem.set(k);
+  for (const k of ['key', 'me', 'via', 'base', 'seen']) mem.set(k);
   location.replace(location.pathname);
 }
 
@@ -220,8 +220,9 @@ export async function boot() {
   mem.set('seen', S.seen);
   if (join) {
     history.replaceState(null, '', location.pathname);
-    try { const j = JSON.parse(fromUrl64(join[1])); S.key = j.k; S.invited = j.n || ''; mem.set('key', S.key); } catch { S.net = 'badlink'; }
+    try { const j = JSON.parse(fromUrl64(join[1])); S.key = j.k; S.invited = j.n || ''; mem.set('key', S.key); mem.set('via', 1); } catch { S.net = 'badlink'; }
   }
+  S.via = !!mem.get('via');
   const base = mem.get('base');
   if (base && S.key) { S.base = base; FILES.forEach(derive); S.ready = FILES.every(f => base[f]); }
   gh.setKey(S.key);

@@ -1,5 +1,6 @@
 import { html, render, useState, useEffect, useRef } from '../vendor/ui.js';
-import { S, subscribe, boot, login, logout, rename, poll, push } from './store.js';
+import { S, subscribe, boot, login, logout, rename, poll, push, mem } from './store.js';
+import { fromUrl64 } from './util.js';
 import { U, TABS, set, route, go, close } from './nav.js';
 import { Board, Tools, pick } from './board.js';
 import { Panel, people } from './panel.js';
@@ -10,25 +11,43 @@ import { CFG } from './config.js';
 /* ---------- вход ---------- */
 const WRONG = {
   key: 'Ключ не подошёл: он устарел или скопирован не целиком.', denied: 'По этому ключу план можно только читать. Нужен ключ с правом Contents: Read and write.',
-  missing: `Ключ не видит хранилище. При создании выбери в Repository access именно ${CFG.repo}.`, net: 'Не получилось связаться с GitHub. Проверь интернет и попробуй ещё раз.',
+  missing: `Этот ключ наш план не открывает. Если тебя позвали, свой ключ создавать не нужно: попроси ссылку из меню «Позвать друга» и вставь её сюда. Если план твой, выбери у ключа в Repository access репозиторий ${CFG.repo}.`,
+  plain: 'Это просто адрес сайта. Нужна ссылка из меню «Позвать друга»: она длинная, и в ней есть #join=.', net: 'Не получилось связаться с GitHub. Проверь интернет и попробуй ещё раз.',
   limit: 'GitHub просит подождать минуту.', badlink: 'Ссылка-приглашение повреждена. Попроси прислать её ещё раз.',
 };
+/* ключ пришёл из приглашения: сам гость ничего не исправит, дело в ключе владельца */
+const GUEST = {
+  key: 'Ключ из приглашения больше не действует. Попроси прислать новую ссылку.', denied: 'По ключу из приглашения план можно только читать. Владельцу нужно дать ключу право Contents: Read and write.',
+  missing: `Ключ из приглашения не открывает план. Владельцу нужно выбрать у ключа в Repository access репозиторий ${CFG.repo}.`,
+};
+const why = (r, via) => (via && GUEST[r]) || WRONG[r];
+/* в одно поле годится и приглашение целиком, и сам ключ */
+function unpack(text) {
+  const t = text.trim(), m = t.match(/#join=([\w-]+)/);
+  if (m) try { const j = JSON.parse(fromUrl64(m[1])); return { key: j.k, name: j.n || '', via: true }; } catch { return { err: 'badlink' }; }
+  return /^https?:|github\.io/i.test(t) ? { err: 'plain' } : { key: t };
+}
 const NEWKEY = `https://github.com/settings/personal-access-tokens/new?name=sd-plan&description=${encodeURIComponent('План сборки: доступ к одному репозиторию')}&target_name=${CFG.owner}&expires_in=366&contents=write`;
 
 const Cover = ({ children }) => html`<div class="cover"><img class="cat" src="img/cat.webp" alt="" /><div class="gate"><img class="px" src="img/logo.png" width="228" height="52" alt="СД Create" />${children}</div></div>`;
 
 function Login() {
-  const [k, setK] = useState(''), [err, setErr] = useState(WRONG[S.net] || ''), [busy, setBusy] = useState(false);
-  const enter = async e => { e.preventDefault(); if (!k.trim()) return; setBusy(true); const r = await login(k); setBusy(false); setErr(r ? WRONG[r] || WRONG.net : ''); if (!r) set({ relogin: false }); };
+  const [k, setK] = useState(''), [err, setErr] = useState(why(S.net, S.via) || ''), [busy, setBusy] = useState(false);
+  const enter = async e => { e.preventDefault(); if (!k.trim()) return;
+    const x = unpack(k); if (x.err) return setErr(WRONG[x.err]);
+    setBusy(true); if (x.name) S.invited = x.name;
+    const r = await login(x.key); setBusy(false); setErr(r ? why(r, x.via) || WRONG.net : '');
+    if (!r) { S.via = !!x.via; mem.set('via', x.via ? 1 : undefined); set({ relogin: false }); }
+  };
   return html`<${Cover}><h1>План сборки</h1>
-    <p>Если тебя позвали, открой ссылку-приглашение целиком. Вводить ничего не придётся.</p>
-    <form onSubmit=${enter}><label for="key">Ключ доступа</label><input id="key" type="password" value=${k} autocomplete="off" spellcheck="false" onInput=${e => setK(e.target.value)} />
+    <p>Вход по приглашению. Открой ссылку, которую тебе прислали, или вставь её сюда. Свой ключ создавать не нужно.</p>
+    <form onSubmit=${enter}><label for="key">Ссылка-приглашение или ключ</label><input id="key" type="password" value=${k} autocomplete="off" spellcheck="false" onInput=${e => setK(e.target.value)} />
       <button class="btn wide" disabled=${busy}>${busy ? 'Проверяю…' : 'Открыть план'}</button></form>
     ${err && html`<p class="err" role="alert">${err}</p>`}
     <details><summary>Я владелец, где взять ключ</summary><ol>
       <li><a href=${NEWKEY} target="_blank" rel="noreferrer">Открой создание ключа на GitHub</a>, название и права там уже заполнены.</li>
       <li>В Repository access выбери Only select repositories, затем ${CFG.repo}.</li>
-      <li>Нажми Generate token, скопируй ключ и вставь его сюда.</li></ol></details></${Cover}>`;
+      <li>Нажми Generate token, скопируй ключ и вставь его в поле выше.</li></ol></details></${Cover}>`;
 }
 function Hello() {
   const [n, setN] = useState(S.invited), known = people();

@@ -90,7 +90,7 @@ function Invite() {
     <section><h3>Как его подписывать</h3><input id="friend" value=${name} placeholder="Имя, можно оставить пустым" aria-label="Имя друга" autocomplete="off" onInput=${e => { setName(e.target.value); setOk(false); }} /></section>
     <button class="btn wide" onClick=${copy}>${ok ? 'Скопировано' : 'Скопировать ссылку'}</button>
     <input ref=${box} class="ghost" readonly tabindex="-1" aria-hidden="true" value=${link} />
-    <p class="dim">Внутри ссылки ключ от плана, поэтому отправляй её лично, а не в общий чат. Себе на телефон можно открыть такую же.</p>`;
+    <p class="dim">Внутри ссылки ключ от плана, поэтому отправляй её лично, а не в общий чат. Просто адрес сайта другу не подойдёт. Себе на телефон можно открыть такую же.</p>`;
 }
 
 const VIEW = { mods: ModPanel, own: OwnPanel, plans: PlanPanel, crafts: CraftPanel };

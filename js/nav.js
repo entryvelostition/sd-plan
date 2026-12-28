@@ -21,6 +21,7 @@ export const U = { tab: 'mods', id: null, side: null, q: '', cat: '', only: '', 
 export const set = p => { Object.assign(U, p); bump(); };
 
 export function route() {
+  if (/^#join=/.test(location.hash)) return location.reload();      // приглашение открыли в уже открытой вкладке
   const [tab, id] = location.hash.slice(1).split('/');
   if (tab === 'history' || tab === 'invite') return set({ side: tab, id: null });
   const t = TABS.some(x => x[0] === tab) ? tab : U.tab;
