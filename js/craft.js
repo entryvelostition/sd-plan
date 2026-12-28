@@ -2,6 +2,7 @@ import { html, useState, useEffect, useRef } from '../vendor/ui.js';
 import { S, edit, act } from './store.js';
 import { refs, Slot, ItemIcon, Field, States, Head, Links, Note, Talk, Foot, cls } from './parts.js';
 import { D, loadItems, nameOf, nsOf, find, recent, used } from './items.js';
+import { Asks } from './ask.js';
 import { uid } from './util.js';
 
 /* Названия способов — как в игре. Числа — размеры сетки; без них рецепт пишется списком. */
@@ -108,5 +109,6 @@ export function CraftPanel({ x: c }) {
       <label class="check"><input type="checkbox" checked=${!!c.rep} onChange=${e => act('crafts', c.id, { rep: e.target.checked || undefined }, `Крафт «${t}»: ${e.target.checked ? 'вместо старого рецепта' : 'старый рецепт остаётся'}`)} />Вместо старого рецепта</label></section>
     <${Links} f="crafts" x=${titled(c)} auto=${modsOf(c).map(m => m[1]).filter(Boolean)} label="Какие моды связывает" />
     <${Note} f="crafts" x=${titled(c)} hint="Зачем такой рецепт, что он закрывает или открывает" />
+    <${Asks} f="crafts" x=${titled(c)} />
     <${Talk} f="crafts" x=${titled(c)} /><${Foot} f="crafts" x=${titled(c)} />`;
 }

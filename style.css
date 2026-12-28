@@ -153,6 +153,58 @@ option { background: var(--panel); color: var(--ink); }
 .drop p { padding: 8px 10px; color: var(--ink2); }
 .drop em { flex: none; font-style: normal; font-size: 13px; color: var(--bad); }
 
+/* ---------- баги и скриншоты ---------- */
+.report { margin-top: 14px; padding: 6px; border-radius: 10px; background: var(--f2); }
+.report textarea { padding: 6px 8px; background: none; }
+.report textarea:focus-visible { outline: none; }
+.report:focus-within { outline: 2px solid var(--t); }
+.report .keys { padding: 0 8px 4px; font-size: 13.5px; color: var(--ink2); }
+.report .shots { margin: 6px 4px; }
+.col .report .btn { margin: 0 0 0 auto; background: var(--ink); color: var(--f); }
+.rbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 4px; }
+.rbar .check { flex: none; align-items: center; }
+.rbar .check input { margin: 0; }
+.file { position: relative; display: inline-flex; align-items: center; min-height: 38px; padding: 5px 14px; border-radius: 8px; background: var(--f, var(--panel2)); font-weight: 600; cursor: pointer; overflow: hidden; }
+.file input { position: absolute; inset: 0; opacity: 0; cursor: pointer; font-size: 0; }
+.file:focus-within { outline: 2px solid var(--amber); outline-offset: 1px; }
+.addshot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+@media (hover: none) { .keys { display: none; } }
+.mini { flex: none; width: 64px; height: 40px; margin-top: 2px; border-radius: 5px; object-fit: cover; }
+.tx small.hot { color: var(--bad); font-weight: 650; }
+.shots { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 6px; margin-bottom: 8px; }
+.shot { position: relative; aspect-ratio: 16 / 10; border-radius: 8px; overflow: hidden; background: var(--panel2); }
+.shot > button:first-child { display: block; width: 100%; height: 100%; cursor: zoom-in; }
+.shot img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.shot .x, .look .x, .turn { background: rgba(20, 12, 8, .72); color: #fbeed6; }
+.shot .x { position: absolute; top: 5px; right: 5px; width: 30px; height: 30px; font-size: 19px; }
+.shot .x:hover, .look .x:hover, .turn:hover { background: #150c08; color: #fbeed6; }
+.shot.wait img { opacity: .45; }
+.shot.wait > span, .shot .retry { position: absolute; inset: auto 0 0; padding: 5px 8px; background: rgba(20, 12, 8, .72); color: #fbeed6; font-size: 13.5px; text-align: center; }
+.look { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; padding: 12px; background: rgba(15, 8, 5, .94); cursor: zoom-out; }
+.look img { max-width: 100%; max-height: calc(100dvh - 24px); width: auto; height: auto; object-fit: contain; }
+.look .x { position: absolute; top: 14px; right: 14px; width: 44px; height: 44px; font-size: 26px; }
+.turn { position: absolute; left: 14px; top: calc(50% - 26px); width: 44px; height: 52px; border-radius: 8px; font-size: 28px; line-height: 1; text-align: center; }
+.turn.next { left: auto; right: 14px; }
+
+/* ---------- вопросы ---------- */
+.asks { display: flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 8px; background: var(--amber); color: #231812; font-weight: 650; text-decoration: none; white-space: nowrap; }
+.asks:hover { filter: brightness(1.07); }
+.ask { margin-bottom: 16px; }
+.aq { font-weight: 650; overflow-wrap: anywhere; }
+.small { font-size: 13.5px; }
+.opts { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-top: 8px; }
+.opts button:not(.link) { min-height: 40px; padding: 7px 14px; border-radius: 8px; background: var(--panel2); font-weight: 600; overflow-wrap: anywhere; }
+.opts button:not(.link):hover { box-shadow: inset 0 0 0 2px var(--line); }
+.opts button.on { background: var(--amber); color: #231812; }
+.opts .link { min-height: 40px; padding: 0 4px; color: var(--ink2); }
+.ask .send { margin-top: 8px; }
+.said { margin-top: 8px; font-size: 14.5px; }
+.newask { display: grid; gap: 6px; }
+.newask .rbar { padding: 0; }
+.newask textarea { min-height: 84px; }
+.rbar .file, .rbar .btn { padding-inline: 12px; }
+.asked > .link { display: block; margin-bottom: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; color: var(--ink2); }
+
 /* ---------- предметы и окно крафта, как в игре ---------- */
 .ii { display: block; width: calc(var(--u) * 16); height: calc(var(--u) * 16); background-size: calc(var(--u) * 512) auto; background-position: calc(var(--c, 0) * var(--u) * -16) calc(var(--r, 0) * var(--u) * -16); background-repeat: no-repeat; }
 .ii.wait { background: rgba(0, 0, 0, .12); }
@@ -275,7 +327,8 @@ button.slot:focus-visible { z-index: 2; }
   .who { max-width: 110px; }
   .net.bad { order: 6; width: 100%; padding-bottom: 6px; }
   .tabs { order: 5; width: 100%; margin: 0; justify-content: space-between; }
-  .tabs a { padding: 8px 4px 6px; font-size: 15px; }
+  .tabs a { padding: 8px 2px 6px; font-size: 15px; }
+  .asks { padding: 0 10px; }
   .find { flex: 1; }
   .tools { gap: 8px; padding: 8px 14px 12px; }
   .tools select { flex: 1 1 96px; padding-inline: 8px 4px; }

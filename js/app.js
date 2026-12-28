@@ -5,6 +5,8 @@ import { U, TABS, set, route, go, close } from './nav.js';
 import { Board, Tools, pick } from './board.js';
 import { Panel, people } from './panel.js';
 import { L, resume } from './mods.js';
+import { Look } from './shots.js';
+import { forMe } from './ask.js';
 import { loadItems } from './items.js';
 import { CFG } from './config.js';
 
@@ -74,17 +76,17 @@ function Me() {
   return html`<div class="me"><button class="who" aria-expanded=${open} onClick=${() => { setN(S.me); setOpen(!open); }}>${S.me}</button>
     ${open && html`<div class="menu">${ed
       ? html`<form onSubmit=${e => { e.preventDefault(); if (n.trim()) { rename(n); if (!people().includes(S.me)) push('meta', [[['people', S.me], Date.now()]], `${S.me} теперь в плане`); setOpen(false); } }}><input id="rename" value=${n} maxlength="24" aria-label="Имя" onInput=${e => setN(e.target.value)} /><button class="btn">Сохранить</button></form>`
-      : html`<button onClick=${to('invite')}>Позвать друга</button><button onClick=${to('history')}>История</button><button onClick=${() => setEd(true)}>Сменить имя</button><button onClick=${logout}>Выйти на этом устройстве</button>`}</div>`}</div>`;
+      : html`<button onClick=${to('questions')}>Вопросы</button><button onClick=${to('invite')}>Позвать друга</button><button onClick=${to('history')}>История</button><button onClick=${() => setEd(true)}>Сменить имя</button><button onClick=${logout}>Выйти на этом устройстве</button>`}</div>`}</div>`;
 }
 /* высоту шапки знает только она сама: карточка справа начинается ровно под ней */
 function Bar() {
-  const box = useRef();
+  const box = useRef(), ask = forMe().length, bugs = Object.values(S.view.bugs).filter(x => x.s === 'idea' || x.s === 'go').length;
   useEffect(() => { const o = new ResizeObserver(() => document.documentElement.style.setProperty('--top', box.current.offsetHeight + 'px')); o.observe(box.current); return () => o.disconnect(); }, []);
   return html`<header class="bar" ref=${box}><div class="top">
       <a class="logo" href="#mods"><img class="px" src="img/goggles.png" width="48" height="27" alt="" /><span>План сборки</span></a>
-      <nav class="tabs">${TABS.map(([k, name]) => html`<a key=${k} href=${'#' + k} aria-current=${U.tab === k ? 'page' : undefined}>${name}${U.q && html` <span>${pick(k, true).length}</span>`}</a>`)}</nav>
+      <nav class="tabs">${TABS.map(([k, name]) => html`<a key=${k} href=${'#' + k} aria-current=${U.tab === k ? 'page' : undefined}>${name}${U.q ? html` <span>${pick(k, true).length}</span>` : k === 'bugs' && bugs > 0 && html` <span>${bugs}</span>`}</a>`)}</nav>
       <input id="find" class="find" type="search" value=${U.q} placeholder="Найти" aria-label="Найти в плане" autocomplete="off" onInput=${e => set({ q: e.target.value, ...(e.target.value && U.tab === 'mods' && U.only ? { only: '' } : {}) })} onKeyDown=${e => { if (e.key === 'Escape') { e.stopPropagation(); if (U.q) set({ q: '' }); else e.target.blur(); } }} />
-      <${Net} /><${Me} /></div>
+      <${Net} />${ask > 0 && html`<a class="asks" href="#questions">Вопросы ${ask}</a>`}<${Me} /></div>
     <${Tools} f=${U.tab} /></header>`;
 }
 
@@ -100,6 +102,7 @@ function App() {
   if (!S.ready) return html`<${Cover}><h1>План сборки</h1><p>${S.net === 'ok' ? 'Открываю…' : WRONG[S.net] || WRONG.net}</p>${S.net !== 'ok' && html`<button class="btn wide" onClick=${poll}>Попробовать ещё раз</button>`}</${Cover}>`;
   if (!S.me) return html`<${Hello} />`;
   return html`<${Bar} /><div class="body"><${Board} key=${U.tab} f=${U.tab} /><${Panel} /></div>
+    ${U.shot && html`<${Look} />`}
     ${U.toast && html`<div class="toast" role="status"><span>${U.toast.text}</span>${U.toast.undo && html`<button onClick=${() => { U.toast.undo(); set({ toast: null }); }}>Отменить</button>`}</div>`}`;
 }
 

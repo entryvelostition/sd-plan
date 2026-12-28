@@ -31,8 +31,8 @@ export const safe = u => (/^https?:\/\//i.test(u || '') ? u : undefined);
 
 /* base64 для ссылки-приглашения и файлов GitHub */
 const bytes = s => new TextEncoder().encode(s);
-export function to64(text) {
-  const b = bytes(text);
+export const to64 = text => bytes64(bytes(text));
+export function bytes64(b) {
   let out = '';
   for (let i = 0; i < b.length; i += 0x8000) out += String.fromCharCode(...b.subarray(i, i + 0x8000));
   return btoa(out);

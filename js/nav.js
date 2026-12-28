@@ -1,29 +1,30 @@
 // Что открыто на экране. Адрес держит вкладку и карточку, поэтому ссылку можно переслать, а «назад» закрывает карточку.
 import { S, bump, see, act } from './store.js';
 
-export const TABS = [['mods', 'Моды'], ['crafts', 'Крафты'], ['own', 'Свои моды'], ['plans', 'Планы']];
-export const COLS = { mods: ['idea', 'go', 'no'], crafts: ['idea', 'go', 'done'], own: ['idea', 'go', 'done'], plans: ['idea', 'go', 'done'] };
+export const TABS = [['mods', 'Моды'], ['crafts', 'Крафты'], ['own', 'Свои моды'], ['plans', 'Планы'], ['bugs', 'Баги']];
+export const COLS = { mods: ['idea', 'go', 'no'], crafts: ['idea', 'go', 'done'], own: ['idea', 'go', 'done'], plans: ['idea', 'go', 'done'], bugs: ['idea', 'go', 'done'] };
 export const HEAD = {
   mods: { idea: 'Думаем', go: 'Берём', no: 'Не берём', done: 'В сборке' },
   crafts: { idea: 'Идеи', go: 'Делаем', done: 'Готово', no: 'Отказались' },
   own: { idea: 'Идеи', go: 'Пишем', done: 'В сборке', no: 'Отказались' },
   plans: { idea: 'Идеи', go: 'Делаем', done: 'Готово', no: 'Отказались' },
+  bugs: { idea: 'Новые', go: 'Чиним', done: 'Исправлено', no: 'Не баг' },
 };
 export const STATE = {
   ...HEAD,
-  crafts: { ...HEAD.crafts, idea: 'Идея' }, own: { ...HEAD.own, idea: 'Идея' }, plans: { ...HEAD.plans, idea: 'Идея' },
+  crafts: { ...HEAD.crafts, idea: 'Идея' }, own: { ...HEAD.own, idea: 'Идея' }, plans: { ...HEAD.plans, idea: 'Идея' }, bugs: { ...HEAD.bugs, idea: 'Новый' },
   inst: { done: 'Оставляем', idea: 'Под вопросом', no: 'Убираем' },
 };
 export const stateName = (f, x, s = x.s) => (f === 'mods' && x.inst && STATE.inst[s]) || STATE[f][s];
 export const CATS = { tech: 'Техника', magic: 'Магия', adv: 'Приключения', world: 'Мир', food: 'Еда', decor: 'Декор', util: 'Удобства', look: 'Графика и звук', opt: 'Оптимизация', lib: 'Библиотеки' };
 
-export const U = { tab: 'mods', id: null, side: null, q: '', cat: '', only: '', pack: false, col: { mods: 'idea', crafts: 'idea', own: 'done', plans: 'idea' }, toast: null, drag: null };
+export const U = { tab: 'mods', id: null, side: null, q: '', cat: '', only: '', pack: false, col: { mods: 'idea', crafts: 'idea', own: 'done', plans: 'idea', bugs: 'idea' }, shot: null, toast: null, drag: null };
 export const set = p => { Object.assign(U, p); bump(); };
 
 export function route() {
   if (/^#join=/.test(location.hash)) return location.reload();      // приглашение открыли в уже открытой вкладке
   const [tab, id] = location.hash.slice(1).split('/');
-  if (tab === 'history' || tab === 'invite') return set({ side: tab, id: null });
+  if (['history', 'invite', 'questions'].includes(tab)) return set({ side: tab, id: null });
   const t = TABS.some(x => x[0] === tab) ? tab : U.tab;
   set({ tab: t, id: id || null, side: null, ...(t === U.tab ? {} : { only: '', cat: '' }) });
   if (id) see(id);

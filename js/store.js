@@ -4,13 +4,13 @@
 import * as gh from './github.js';
 import { uid, fromUrl64, toUrl64, sleep } from './util.js';
 
-const FILES = ['pack', 'mods', 'crafts', 'own', 'plans', 'meta'];
+const FILES = ['pack', 'mods', 'crafts', 'own', 'plans', 'bugs', 'meta'];
 const POLL = 8000;
 
 export const S = {
   key: '', me: '', invited: '', via: false,      // via: ключ пришёл из приглашения
   ready: false, net: 'ok', busy: false, syncing: false,
-  base: {}, ops: [], raw: {}, view: { mods: {}, crafts: {}, own: {}, plans: {}, meta: {} },
+  base: {}, ops: [], raw: {}, view: { mods: {}, crafts: {}, own: {}, plans: {}, bugs: {}, meta: {} },
   seen: { all: 0, ids: {} },
 };
 
@@ -210,6 +210,7 @@ export async function login(key) {
 export function rename(name) { S.me = name.trim().slice(0, 24); mem.set('me', S.me); bump(); }
 export function logout() {
   for (const k of ['key', 'me', 'via', 'base', 'seen']) mem.set(k);
+  globalThis.caches?.delete('sdplan-shots');
   location.replace(location.pathname);
 }
 

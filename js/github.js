@@ -1,6 +1,6 @@
 // Файлы плана в закрытом репозитории через GitHub API. Каждое сохранение — коммит.
 import { CFG } from './config.js';
-import { to64, from64 } from './util.js';
+import { to64, from64, bytes64 } from './util.js';
 
 let key = '';
 export const setKey = k => { key = k; };
@@ -10,7 +10,7 @@ export class GhError extends Error {
   constructor(kind, wait = 0) { super(kind); this.kind = kind; this.wait = wait; }
 }
 
-async function call(method, path, { body, etag, as = 'json' } = {}) {
+async function call(method, path, { body, etag, as = 'json', slow } = {}) {
   const headers = {
     Accept: as === 'blob' ? 'application/vnd.github.raw' : 'application/vnd.github+json',
     Authorization: 'Bearer ' + key,
@@ -19,7 +19,7 @@ async function call(method, path, { body, etag, as = 'json' } = {}) {
   if (etag) headers['If-None-Match'] = etag;
   if (body) headers['Content-Type'] = 'application/json';
   const stop = new AbortController();
-  const timer = setTimeout(() => stop.abort(), as === 'blob' ? 120000 : 30000);
+  const timer = setTimeout(() => stop.abort(), as === 'blob' || slow ? 120000 : 30000);
   try {
     const r = await fetch(`${CFG.api}/repos/${CFG.owner}/${CFG.repo}${path}`, {
       method, headers, body: body && JSON.stringify(body), cache: 'no-store', signal: stop.signal,
@@ -67,6 +67,12 @@ export async function write(path, text, sha, message, name) {
   const who = { name, email: 'plan@example.invalid' };
   const { data } = await call('PUT', `/contents/${path}`, { body: { message, content: to64(text), sha, author: who, committer: who } });
   return data.content.sha;
+}
+
+/* новый файл с картинкой */
+export async function upload(path, blob, message, name) {
+  const who = { name, email: 'plan@example.invalid' }, content = bytes64(new Uint8Array(await blob.arrayBuffer()));
+  await call('PUT', `/contents/${path}`, { slow: true, body: { message, content, author: who, committer: who } });
 }
 
 /* Запись с заведомо чужим sha ничего не меняет, зато показывает, пускает ли ключ писать. */
